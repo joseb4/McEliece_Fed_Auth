@@ -13,6 +13,7 @@
 #include "crypto_uint16.h"
 #include "crypto_uint32.h"
 #include <stdint.h>
+#include <string.h>
 
 /* include last because of conflict with unistd.h's encrypt function */
 #include "encrypt.h"
@@ -32,6 +33,36 @@ static inline crypto_uint32 uint32_is_equal_declassify(uint32_t t, uint32_t u) {
 /* input: public key pk, error vector e */
 /* output: syndrome s */
 extern void syndrome_asm(unsigned char *s, const unsigned char *pk, unsigned char *e);
+
+void syndrome(unsigned char *s, const unsigned char *pk,
+              const unsigned char *e) {
+    syndrome_asm(s, pk, (unsigned char *)e);
+}
+
+void codeword(unsigned char *c, const unsigned char *pk,
+              const unsigned char *z) {
+    int i, j;
+
+    memset(c, 0, SYS_N / 8);
+
+    for (i = 0; i < PK_NROWS; i++) {
+        unsigned char parity = 0;
+
+        for (j = 0; j < PK_NCOLS; j++) {
+            unsigned char z_bit = (z[j / 8] >> (j % 8)) & 1;
+            unsigned char t_bit =
+                (pk[i * PK_ROW_BYTES + j / 8] >> (j % 8)) & 1;
+            parity ^= z_bit & t_bit;
+        }
+
+        c[i / 8] |= parity << (i % 8);
+    }
+
+    for (i = 0; i < PK_NCOLS; i++) {
+        unsigned char z_bit = (z[i / 8] >> (i % 8)) & 1;
+        c[(PK_NROWS + i) / 8] |= z_bit << ((PK_NROWS + i) % 8);
+    }
+}
 
 /* output: e, an error vector of weight t */
 static void gen_e(unsigned char *e) {

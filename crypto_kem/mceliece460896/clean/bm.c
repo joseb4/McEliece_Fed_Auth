@@ -77,6 +77,6 @@ void bm(gf *out, gf *s) {
     }
 
     for (i = 0; i <= SYS_T; i++) {
-        out[i] = C[ SYS_T - i ];
+        out[i] = i <= L ? C[L - i] : 0;
     }
 }

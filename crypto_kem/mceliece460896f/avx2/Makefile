@@ -1,6 +1,7 @@
 # This Makefile can be used with GNU Make or BSD Make
 
 LIB = libmceliece460896f_avx2.a
+DEMO = demonstrator
 
 SOURCES = aes256ctr.c benes.c bm.c consts.S controlbits.c crypto_int16.c crypto_int32.c \
 		crypto_uint16.c crypto_uint32.c crypto_uint64.c decrypt.c encrypt.c fft.c \
@@ -29,6 +30,9 @@ CFLAGS  = -O3 -std=c99 -mpopcnt -mavx2 -Wall -Wextra -pedantic -Werror -Wpedanti
 
 all: $(LIB)
 
+$(DEMO): $(LIB) demonstrator.o hmac.o password_permutation.o
+	$(CC) $(CFLAGS) -o $@ demonstrator.o hmac.o password_permutation.o $(LIB) ../../../common/fips202.c ../../../common/randombytes.c ../../../common/sha2.c -lm
+
 %.o: %.c $(HEADERS)
 	$(CC) $(CFLAGS)   -c -o $@ $<
 
@@ -41,3 +45,4 @@ $(LIB): $(OBJECTS)
 clean:
 	$(RM) $(OBJECTS)
 	$(RM) $(LIB)
+	$(RM) demonstrator.o hmac.o password_permutation.o $(DEMO)

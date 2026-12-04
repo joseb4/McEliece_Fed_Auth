@@ -66,8 +66,8 @@ int decrypt(unsigned char *e, const unsigned char *sk, const unsigned char *c) {
     for (i = 0; i < SYS_N; i++) {
         t = gf_iszero(images[i]) & 1;
 
-        e[ i / 8 ] |= t << (i % 8);
-        w += t;
+        e[ i / 8 ] |= t << (i % 8); // Looks for the positions where there is an error
+        w += t; // Count for the weight
 
     }
 
@@ -75,11 +75,11 @@ int decrypt(unsigned char *e, const unsigned char *sk, const unsigned char *c) {
 
     //
 
-    check = (uint16_t)w;
-    check ^= SYS_T;
+    check = (uint16_t)(SYS_T - w);
+    check >>= 15;
 
     for (i = 0; i < SYS_T * 2; i++) {
-        check |= s[i] ^ s_cmp[i];
+        check |= s[i] ^ s_cmp[i]; // Check if the syndromes match
     }
 
     check -= 1;

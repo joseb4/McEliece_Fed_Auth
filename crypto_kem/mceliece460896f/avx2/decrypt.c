@@ -114,11 +114,10 @@ static int weight_check(unsigned char *e, vec128 *error) {
         w1 += __builtin_popcountll( e[i] );
     }
 
-    check = (w0 ^ SYS_T) | (w1 ^ SYS_T);
-    check -= 1;
+    check = (SYS_T - w0) | (SYS_T - w1);
     check >>= 15;
 
-    return check;
+    return check ^ 1;
 }
 
 static uint64_t synd_cmp(vec256 *s0, vec256 *s1) {

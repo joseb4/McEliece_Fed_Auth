@@ -42,8 +42,8 @@ static inline unsigned char same_mask(uint16_t x, uint16_t y) {
     return mask & 0xFF;
 }
 
-/* output: e, an error vector of weight t */
-static void gen_e(unsigned char *e) {
+/* output: e, an error vector of the requested weight */
+void gen_e(unsigned char *e, uint16_t weight) {
     int i, j, eq, count;
 
     union {
@@ -65,13 +65,13 @@ static void gen_e(unsigned char *e) {
         // moving and counting indices in the correct range
 
         count = 0;
-        for (i = 0; i < SYS_T * 2 && count < SYS_T; i++) {
+        for (i = 0; i < SYS_T * 2 && count < weight; i++) {
             if (uint16_is_smaller_declassify(buf.nums[i], SYS_N)) {
                 ind[ count++ ] = buf.nums[i];
             }
         }
 
-        if (count < SYS_T) {
+        if (count < weight) {
             continue;
         }
 
@@ -79,7 +79,7 @@ static void gen_e(unsigned char *e) {
 
         eq = 0;
 
-        for (i = 1; i < SYS_T; i++) {
+        for (i = 1; i < weight; i++) {
             for (j = 0; j < i; j++) {
                 if (uint32_is_equal_declassify(ind[i], ind[j])) {
                     eq = 1;
@@ -92,14 +92,14 @@ static void gen_e(unsigned char *e) {
         }
     }
 
-    for (j = 0; j < SYS_T; j++) {
+    for (j = 0; j < weight; j++) {
         val[j] = 1 << (ind[j] & 7);
     }
 
     for (i = 0; i < SYS_N / 8; i++) {
         e[i] = 0;
 
-        for (j = 0; j < SYS_T; j++) {
+        for (j = 0; j < weight; j++) {
             mask = same_mask((uint16_t)i, ind[j] >> 3);
 
             e[i] |= val[j] & mask;
@@ -109,7 +109,7 @@ static void gen_e(unsigned char *e) {
 
 /* input: public key pk, error vector e */
 /* output: syndrome s */
-static void syndrome(unsigned char *s, const unsigned char *pk, const unsigned char *e) {
+void syndrome(unsigned char *s, const unsigned char *pk, const unsigned char *e) {
     unsigned char b, row[SYS_N / 8];
     const unsigned char *pk_ptr = pk;
 
@@ -146,8 +146,44 @@ static void syndrome(unsigned char *s, const unsigned char *pk, const unsigned c
     }
 }
 
+
+/* input: public key pk, error vector e */
+/* output: codeword c */
+void codeword(unsigned char *c, const unsigned char *pk, const unsigned char *z) {
+    int i, j;
+    unsigned char parity, z_bit, t_bit;
+
+    /*
+     * H = [I | T], with T stored row-wise in pk.
+     * G = [T | I]^T = [T^T | I], so a message z of PK_NCOLS bits
+     * produces c = [T z | z]. The first block has PK_NROWS bits.
+     */
+    for (i = 0; i < SYS_N / 8; i++) {
+        c[i] = 0;
+    }
+
+    for (i = 0; i < PK_NROWS; i++) {
+        parity = 0;
+
+        for (j = 0; j < PK_NCOLS; j++) {
+            z_bit = (z[j / 8] >> (j % 8)) & 1;
+            t_bit = (pk[i * PK_ROW_BYTES + j / 8] >> (j % 8)) & 1;
+            parity ^= z_bit & t_bit;
+        }
+
+        c[i / 8] |= parity << (i % 8);
+    }
+
+    for (i = 0; i < PK_NCOLS; i++) {
+        z_bit = (z[i / 8] >> (i % 8)) & 1;
+        c[(PK_NROWS + i) / 8] |= z_bit << ((PK_NROWS + i) % 8);
+    }
+}
+
+
 void encrypt(unsigned char *s, const unsigned char *pk, unsigned char *e) {
-    gen_e(e);
 
     syndrome(s, pk, e);
+
+    // return 0;
 }
